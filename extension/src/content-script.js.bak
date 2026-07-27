@@ -1,0 +1,247 @@
+// Listen for messages from popup
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  console.log('Message received:', request.action);
+  
+  if (request.action === 'fillForm') {
+    try {
+      fillFormWithMetadata(request.file, request.fileName)
+        .then(result => {
+          console.log('Form fill succeeded:', result);
+          sendResponse({ success: true, result });
+        })
+        .catch(error => {
+          console.error('Form fill error:', error);
+          sendResponse({ success: false, error: error.message });
+        });
+    } catch (err) {
+      console.error('Sync error:', err);
+      sendResponse({ success: false, error: err.message });
+    }
+    return true;
+  }
+});
+
+async function fillFormWithMetadata(base64File, fileName) {
+  console.log('fillFormWithMetadata started');
+  
+  try {
+    // Convert base64 to ArrayBuffer
+    const binaryString = atob(base64File);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    
+    console.log('File converted to bytes, loading Mammoth...');
+    
+    // Load Mammoth library
+    await loadMammothLibrary();
+    
+    console.log('Mammoth loaded, parsing DOCX...');
+    
+    // Parse DOCX
+    const result = await window.mammoth.convertToHtml({ arrayBuffer: bytes.buffer });
+    const html = result.value;
+    
+    // Simple text extraction - just strip HTML tags
+    const text = html.replace(/<[^>]+>/g, '').trim();
+    
+    console.log('DOCX parsed, text length:', text.length);
+    
+    // Extract metadata with simple parsing
+    const metadata = simpleExtractMetadata(text);
+    console.log('Metadata extracted:', {
+      titleLength: metadata.title.length,
+      abstractLength: metadata.abstract.length,
+      authorsCount: metadata.authors.length,
+      keywordsCount: metadata.keywords.length
+    });
+    
+    // Fill the form
+    fillForm(metadata);
+    console.log('Form filled');
+    
+    return { filled: true, fileName };
+  } catch (error) {
+    console.error('Error:', error);
+    throw new Error('Failed to process file: ' + error.message);
+  }
+}
+
+function loadMammothLibrary() {
+  return new Promise((resolve, reject) => {
+    if (window.mammoth) {
+      console.log('Mammoth already loaded');
+      resolve();
+      return;
+    }
+    
+    console.log('Loading Mammoth from CDN...');
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js';
+    
+    const timeout = setTimeout(() => {
+      reject(new Error('Mammoth library load timeout'));
+    }, 10000);
+    
+    script.onload = () => {
+      clearTimeout(timeout);
+      if (window.mammoth) {
+        console.log('Mammoth loaded successfully');
+        resolve();
+      } else {
+        reject(new Error('Mammoth not available after load'));
+      }
+    };
+    
+    script.onerror = () => {
+      clearTimeout(timeout);
+      reject(new Error('Failed to load Mammoth library'));
+    };
+    
+    script.crossOrigin = 'anonymous';
+    document.head.appendChild(script);
+  });
+}
+
+// Simple metadata extraction WITHOUT complex regex
+function simpleExtractMetadata(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  
+  return {
+    title: simpleExtractTitle(lines),
+    abstract: simpleExtractAbstract(lines),
+    authors: simpleExtractAuthors(text),
+    keywords: simpleExtractKeywords(lines),
+    references: []
+  };
+}
+
+function simpleExtractTitle(lines) {
+  // Get first substantial line that's not a header
+  for (const line of lines) {
+    if (line.length > 15 && line.length < 300) {
+      const lower = line.toLowerCase();
+      if (!lower.includes('abstract') && 
+          !lower.includes('introduction') &&
+          !lower.includes('keywords') &&
+          !lower.includes('references')) {
+        return line;
+      }
+    }
+  }
+  return 'Research Paper';
+}
+
+function simpleExtractAbstract(lines) {
+  let capturing = false;
+  let abstract = '';
+  
+  for (const line of lines) {
+    const lower = line.toLowerCase();
+    
+    if (lower.includes('abstract')) {
+      capturing = true;
+      continue;
+    }
+    
+    if (capturing) {
+      if (lower.includes('introduction') || 
+          lower.includes('keywords') || 
+          lower.includes('references')) {
+        break;
+      }
+      
+      if (line.length > 20) {
+        abstract += ' ' + line;
+      }
+    }
+  }
+  
+  return abstract.trim().substring(0, 1000);
+}
+
+function simpleExtractAuthors(text) {
+  const emailRegex = /[\w\.-]+@[\w\.-]+\.\w+/g;
+  const emails = text.match(emailRegex) || [];
+  const uniqueEmails = [...new Set(emails)];
+  
+  return uniqueEmails.slice(0, 10).map((email, i) => ({
+    name: `Author ${i + 1}`,
+    email: email
+  }));
+}
+
+function simpleExtractKeywords(lines) {
+  let keywords = [];
+  
+  for (let i = 0; i < lines.length; i++) {
+    const lower = lines[i].toLowerCase();
+    
+    if (lower.includes('keywords')) {
+      // Get next few lines as keywords
+      if (i + 1 < lines.length) {
+        const nextLine = lines[i + 1];
+        keywords = nextLine.split(/[,;]/)
+          .map(k => k.trim())
+          .filter(k => k && k.length > 2 && k.length < 100)
+          .slice(0, 8);
+        break;
+      }
+    }
+  }
+  
+  return keywords;
+}
+
+function fillForm(metadata) {
+  console.log('fillForm called');
+  
+  // Helper function
+  function setField(selector, value) {
+    if (!value) return false;
+    
+    const field = document.querySelector(selector);
+    if (!field) return false;
+    
+    field.value = value;
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('blur', { bubbles: true }));
+    
+    console.log('Set field with selector:', selector);
+    return true;
+  }
+  
+  // Try to fill title
+  if (metadata.title) {
+    setField('input[name*="title"]', metadata.title) ||
+    setField('textarea[name*="title"]', metadata.title) ||
+    setField('input[placeholder*="title" i]', metadata.title);
+  }
+  
+  // Try to fill abstract
+  if (metadata.abstract) {
+    setField('textarea[name*="abstract"]', metadata.abstract) ||
+    setField('input[name*="abstract"]', metadata.abstract);
+  }
+  
+  // Try to fill keywords
+  if (metadata.keywords.length > 0) {
+    const keywordStr = metadata.keywords.join(', ');
+    setField('input[name*="keyword"]', keywordStr) ||
+    setField('textarea[name*="keyword"]', keywordStr);
+  }
+  
+  // Try to fill authors
+  if (metadata.authors.length > 0) {
+    const authorFields = document.querySelectorAll('input[name*="author"], input[placeholder*="author" i]');
+    for (let i = 0; i < authorFields.length && i < metadata.authors.length; i++) {
+      const field = authorFields[i];
+      field.value = metadata.authors[i].email || metadata.authors[i].name;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+}
+

@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "CMT Form Filler",
+  "version": "1.0.0",
+  "description": "Auto-fill CMT research paper submission forms",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "CMT Form Filler",
+    "default_icon": "src/icon.svg"
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content-script.js"]
+    }
+  ]
+}

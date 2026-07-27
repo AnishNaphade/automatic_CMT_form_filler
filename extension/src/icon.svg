@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Background -->
+  <rect width="128" height="128" fill="#0078d4" rx="20"/>
+  
+  <!-- Document icon -->
+  <g transform="translate(30, 20)">
+    <!-- Paper -->
+    <rect x="5" y="0" width="50" height="70" fill="white" rx="2"/>
+    
+    <!-- Lines (text) -->
+    <line x1="10" y1="15" x2="45" y2="15" stroke="#0078d4" stroke-width="2" stroke-linecap="round"/>
+    <line x1="10" y1="25" x2="45" y2="25" stroke="#0078d4" stroke-width="2" stroke-linecap="round"/>
+    <line x1="10" y1="35" x2="40" y2="35" stroke="#0078d4" stroke-width="2" stroke-linecap="round"/>
+    
+    <!-- Highlight lines (representing filled form) -->
+    <line x1="10" y1="45" x2="50" y2="45" stroke="#28a745" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="10" y1="55" x2="50" y2="55" stroke="#28a745" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="10" y1="65" x2="45" y2="65" stroke="#28a745" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  
+  <!-- Checkmark -->
+  <g transform="translate(70, 50)">
+    <circle cx="10" cy="10" r="12" fill="white"/>
+    <path d="M 5 10 L 9 14 L 15 8" stroke="#28a745" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

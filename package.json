@@ -1,0 +1,17 @@
+{
+  "name": "cmt-form-filler",
+  "version": "1.0.0",
+  "description": "Agent to extract research paper metadata and fill Microsoft CMT forms",
+  "main": "agent.js",
+  "type": "module",
+  "scripts": {
+    "start": "node agent.js",
+    "test": "node tests/test-parser.js",
+    "test-parser": "node parser/docx-parser.js"
+  },
+  "dependencies": {
+    "mammoth": "^1.9.0",
+    "dotenv": "^16.4.5",
+    "playwright": "^1.46.0"
+  }
+}

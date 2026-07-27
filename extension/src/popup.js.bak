@@ -1,0 +1,44 @@
+document.getElementById('fill-btn').addEventListener('click', async () => {
+  const fileInput = document.getElementById('paper-file');
+  const statusEl = document.getElementById('status');
+  const fillBtn = document.getElementById('fill-btn');
+
+  if (!fileInput.files.length) {
+    showStatus('Please select a DOCX file', 'error');
+    return;
+  }
+
+  try {
+    fillBtn.disabled = true;
+    showStatus('<span class="spinner"></span>Processing file...', 'loading');
+
+    const file = fileInput.files[0];
+    const arrayBuffer = await file.arrayBuffer();
+    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+
+    // Send to content script to fill form
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const response = await chrome.tabs.sendMessage(tabs[0].id, {
+      action: 'fillForm',
+      file: base64,
+      fileName: file.name
+    });
+
+    if (response.success) {
+      showStatus('✅ Form filled successfully!', 'success');
+      setTimeout(() => window.close(), 1500);
+    } else {
+      showStatus('❌ ' + response.error, 'error');
+    }
+  } catch (error) {
+    showStatus('❌ Error: ' + error.message, 'error');
+  } finally {
+    fillBtn.disabled = false;
+  }
+});
+
+function showStatus(message, type) {
+  const el = document.getElementById('status');
+  el.innerHTML = message;
+  el.className = 'status ' + type;
+}
