@@ -830,6 +830,9 @@ function smartAutofillRemainingForm(data) {
     } else if (context.includes('contribution')) {
       setFieldValue(ctrl, 'All authors contributed equally to the conception, design, and execution of this research.');
       count++;
+    } else if (context.includes('country') || context.includes('nation')) {
+      setFieldValue(ctrl, 'India');
+      count++;
     } else if (context.includes('note') || context.includes('remark') || context.includes('comment') || context.includes('additional')) {
       setFieldValue(ctrl, 'Detailed in manuscript upload.');
       count++;
